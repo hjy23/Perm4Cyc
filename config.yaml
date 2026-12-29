@@ -1,0 +1,184 @@
+# MCPerm training configuration.
+# Relative paths are resolved from the directory containing this file.
+
+experiment:
+#  name: MCPerm_AllAssays
+#  name: MCPerm_PAMPA
+  name: MCPerm_Caco2
+#  name: MCPerm_RRCK
+#  name: MCPerm_PAMPA_scaffold
+#  name: MCPerm_Caco2_scaffold
+#  name: MCPerm_RRCK_scaffold
+  seed: 42
+  deterministic: true
+
+task:
+  # Change only this value to switch the active task.
+#  type: classification  # classification or regression
+  type: regression  # classification or regression
+  classification_target: label
+#  regression_target: permeability
+#  regression_target: PAMPA
+  regression_target: Caco2
+#  regression_target: RRCK
+
+# Select any non-empty combination for modality-ablation experiments.
+modalities:
+  sequence: true
+  graph_2d: true
+  graph_3d: true
+  helm: true
+
+language_model:
+  model_name: models/peptideclm-2-mlm-base
+  # Set a Hugging Face commit hash here for cross-time reproducibility.
+  revision: null
+  # null loads the tokenizer from model_name at the same revision.
+  tokenizer_name: null
+  # Used only for a non-local Hugging Face ID. Local auto_map classes are
+  # imported directly from the configured checkpoint directory.
+  trust_remote_code: true
+  use_safetensors: true
+
+helm_model:
+  # Adds the topology-aware HELM-BERT representation as the fourth branch.
+  column: HELM
+  # Local directory containing config/tokenizer/custom-code/model files.
+  model_name: models/helm-bert
+  revision: null
+  # null uses model_name so tokenizer and weights stay paired.
+  tokenizer_name: null
+  # HELM-BERT was pretrained with a maximum token length of 512.
+  max_len: 512
+  # Used only for a non-local Hugging Face ID.
+  trust_remote_code: true
+  use_safetensors: true
+  # HELM-BERT is used only as a fixed feature encoder and is not fine-tuned.
+  freeze_encoder: true
+
+data:
+  # Fixed independent split. Cross-validation uses only train_csv_path; the
+  # test file is evaluated by every fold.
+#  train_csv_path: data/CycPeptMPDB_Peptide_Assay_All_processed_train.csv
+#  test_csv_path: data/CycPeptMPDB_Peptide_Assay_All_processed_test.csv
+#  train_csv_path: data/CycPeptMPDB_Peptide_Assay_PAMPA_processed_train.csv
+#  test_csv_path: data/CycPeptMPDB_Peptide_Assay_PAMPA_processed_test.csv
+  train_csv_path: data/CycPeptMPDB_Peptide_Assay_Caco2_processed_train.csv
+  test_csv_path: data/CycPeptMPDB_Peptide_Assay_Caco2_processed_test.csv
+#  train_csv_path: data/CycPeptMPDB_Peptide_Assay_RRCK_processed_train.csv
+#  test_csv_path: data/CycPeptMPDB_Peptide_Assay_RRCK_processed_test.csv
+#  train_csv_path: data/CycPeptMPDB_Peptide_Assay_RRCK_processed_train.csv
+#  test_csv_path: data/CycPeptMPDB_Peptide_Assay_RRCK_processed_test.csv
+#  train_csv_path: data/CycPeptMPDB_Peptide_Assay_PAMPA_processed_scaffold_train.csv
+#  test_csv_path: data/CycPeptMPDB_Peptide_Assay_PAMPA_processed_scaffold_test.csv
+#  train_csv_path: data/CycPeptMPDB_Peptide_Assay_Caco2_processed_scaffold_train.csv
+#  test_csv_path: data/CycPeptMPDB_Peptide_Assay_Caco2_processed_scaffold_test.csv
+#  train_csv_path: data/CycPeptMPDB_Peptide_Assay_RRCK_processed_scaffold_train.csv
+#  test_csv_path: data/CycPeptMPDB_Peptide_Assay_RRCK_processed_scaffold_test.csv
+#  train_csv_path: data/CycPeptMPDB_Peptide_Assay_RRCK_processed_scaffold_train.csv
+#  test_csv_path: data/CycPeptMPDB_Peptide_Assay_RRCK_processed_scaffold_test.csv
+  # This assay-union feature source and cache are shared by All, PAMPA,
+  # Caco2, MDCK, and RRCK runs. Do not switch them with train/test_csv_path.
+  feature_csv_path: data/CycPeptMPDB_Peptide_Assay_All_processed.csv
+  conformer_dir: data/conformation_All_conf5
+  # Use the first three records from the explicitly selected conf5 cache.
+  max_conformers: 5
+  cache_path: data/cache/CycPeptMPDB_Peptide_Assay_All_processed_features_helm_atom128_degree25_dist3_spd128_conf5_v5.pt
+  rebuild_cache: false
+  strict_preprocessing: false
+
+training:
+  num_epochs: 200  # PAMPA: 100, Caco2: 200, RRCK: 200
+  # The 3D encoder sees up to batch_size * max_conformers structures.
+  batch_size: 64
+  learning_rate: 1.0e-4
+#  learning_rate: 5.0e-4  # PAMPA: 5.0e-5, Caco2: 5.0e-5, RRCK: 5.0e-4
+  # Epoch-level scheduler: cosine or none.
+  lr_scheduler: cosine
+  min_learning_rate: 5.0e-7
+  weight_decay: 1.0e-3
+  max_grad_norm: 1.0
+  patience: 15
+  # Minimum increase required in validation AUC_ROC (classification) or R2
+  # (regression) before replacing the best checkpoint.
+  min_delta: 0.0
+  num_folds: 5
+  fold: null
+  num_workers: 8
+#  num_workers: 0
+  device: auto
+  amp: true
+  log_every: 20
+
+model:
+  max_len: 128
+  gnn_hidden_size: 256
+  # 2D choices: graphgps (GINE + global attention), graphormer.
+  graph_2d_model: graphormer
+  # 3D choices: graphgps (GINE + distance-biased global attention),
+  # torchmd_et, graphormer.
+  graph_3d_model: graphormer
+  # Shared width/depth settings for the selected graph encoders.
+  graph_num_layers: 4
+  graph_num_heads: 8
+  graph_intermediate_size: 768
+  graph_dropout: 0.1
+  # TorchMD-ET neighborhood and radial-basis settings.
+  torchmd_num_rbf: 50
+  torchmd_cutoff_lower: 0.0
+  torchmd_cutoff_upper: 5.0
+  torchmd_max_neighbors: 64
+  # Stored atom IDs cover atomic numbers 1..118; index 0 is padding.
+  torchmd_max_z: 120
+  train_max_atoms: 128
+  max_degree: 25
+  multi_hop_max_dist: 3
+  max_spd: 128
+  # Master switch for the auxiliary contrastive objective. Setting this to
+  # false keeps all enabled encoders and feature fusion unchanged.
+  cl_enabled: true
+  # Classification uses binary labels; regression uses the continuous,
+  # threshold, or hybrid objective selected below.
+  cl_intra_enabled: true
+  # Classification/regression: instance alignment between modality pairs.
+  cl_cross_enabled: true
+  cl_projection_dim: 256
+  cl_temperature: 0.07
+  cl_loss_weight: 1.0
+  # mean: normalize each valid anchor and average active CL components.
+  # legacy: reproduce the original batch-size-dependent MCPerm loss scale.
+  cl_loss_reduction: mean
+  # all aligns every enabled modality pair for every sample; positive uses
+  # only positive-class samples for cross-modal matching.
+  cl_cross_modal_scope: all
+  # Used only when cl_intra_enabled is true.
+  cl_intra_weight: 1.0
+  # Regression intra-modal target affinity. auto uses the median non-zero
+  # pairwise target distance in each mini-batch; a positive number uses the
+  # supplied target-unit scale instead.
+  cl_regression_target_scale: auto
+  cl_regression_label_temperature: 1.0
+  # Regression intra-modal objective: continuous, threshold, or hybrid.
+  # hybrid retains continuous target ordering and adds binary supervision at
+  # cl_regression_threshold. The two inner weights are normalized, so 1:0.25
+  # gives an 80% continuous / 20% threshold mixture.
+  cl_regression_intra_mode: continuous
+  cl_regression_threshold: -5.5
+  cl_regression_continuous_weight: 1.0
+  cl_regression_threshold_weight: 0.25
+  # Used only when cl_cross_enabled is true.
+  cl_cross_weight: 1.0
+  # 3D conformer mode: single, mean, attention, or solvent.
+  # solvent requires a separate cache and an even max_conformers, with the
+  # first half of each SDF in water and the second half in chloroform.
+  conformer_pooling: mean
+  conformer_attention_hidden_size: 128
+
+output:
+  runs_dir: runs
+  backup_code: true
+
+logging:
+  level: INFO
+  rotation: 100 MB
+  retention: 10
